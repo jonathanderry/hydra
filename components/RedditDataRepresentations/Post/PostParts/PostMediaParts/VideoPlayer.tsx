@@ -16,9 +16,10 @@ import { Touchable } from "react-native-gesture-handler";
 
 type VideoPlayerProps = {
   post: Post | PostDetail;
+  onMediaOpen?: (index: number) => void;
 };
 
-export default function VideoPlayer({ post }: VideoPlayerProps) {
+export default function VideoPlayer({ post, onMediaOpen }: VideoPlayerProps) {
   const { theme } = useContext(ThemeContext);
   const { currentDataMode } = useContext(DataModeContext);
   const { autoPlayVideos } = useContext(PostSettingsContext);
@@ -39,6 +40,7 @@ export default function VideoPlayer({ post }: VideoPlayerProps) {
       }}
       onPress={() => {
         interactedWithPost();
+        if (onMediaOpen) return onMediaOpen(0);
         displayMedia({
           media: [
             post.videos.map((video) => ({ type: "video", source: video })),

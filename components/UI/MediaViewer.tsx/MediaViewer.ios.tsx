@@ -99,6 +99,7 @@ export default function MediaViewer({
   startingRowIndex,
   startingColumnIndex,
   onFocusedItemChange,
+  dismissOnSwipePastLastPost = true,
   getCurrentPost,
   onClose,
 }: MediaViewerProps) {
@@ -230,6 +231,8 @@ export default function MediaViewer({
             }}
             onScrollEndDrag={({ nativeEvent }) => {
               if (
+                (dismissOnSwipePastLastPost ||
+                  nativeEvent.contentOffset.y < 0) &&
                 flungPastEnd(
                   nativeEvent.contentOffset.y,
                   (media.length - 1) * height,

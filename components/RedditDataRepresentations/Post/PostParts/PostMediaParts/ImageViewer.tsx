@@ -16,10 +16,12 @@ export default function ImageViewer({
   images,
   aspectRatio,
   post,
+  onMediaOpen,
 }: {
   images: (string | ImageSource[])[];
   aspectRatio: number;
   post?: Post | PostDetail;
+  onMediaOpen?: (index: number) => void;
 }) {
   const { currentDataMode } = useContext(DataModeContext);
   const { displayMedia } = useContext(MediaViewerContext);
@@ -56,6 +58,7 @@ export default function ImageViewer({
             onPress={() => {
               setLoadLowData(false);
               interactedWithPost();
+              if (onMediaOpen) return onMediaOpen(index);
               displayMedia({
                 media: [images.map((img) => ({ type: "image", source: img }))],
                 initialIndex: index,

@@ -89,6 +89,7 @@ type SortAndContextProps = {
   sortOptions?: SortTypes[];
   contextOptions?: ContextTypes[];
   pageData?: PostDetail | User;
+  showGalleryButton?: boolean;
 };
 
 export default function SortAndContext({
@@ -97,6 +98,7 @@ export default function SortAndContext({
   sortOptions,
   contextOptions,
   pageData,
+  showGalleryButton = false,
 }: SortAndContextProps) {
   const { theme } = useContext(ThemeContext);
   const runWrite = useWriteWithToast();
@@ -173,6 +175,112 @@ export default function SortAndContext({
     });
     if (topSort) {
       changeSort("top", topSort);
+    }
+  };
+
+  const openContextMenu = async () => {
+    if (!contextOptions) return;
+    const result = await showContextMenu({
+      options: contextOptions,
+      anchor: findNodeHandle(contextButtonRef.current) ?? undefined,
+    });
+    if (result === "Share") {
+      shareURL(new RedditURL(currentPath).toString());
+    } else if (result === "Select Text" && pageData?.type === "postDetail") {
+      setModal(<SelectText text={pageData.text} />);
+    } else if (result === "New Post") {
+      setModal(
+        <NewPost
+          subreddit={new RedditURL(currentPath).getSubreddit()}
+          contentSent={(newPostURL) => pushURL(newPostURL)}
+        />,
+      );
+    } else if (result === "Subscribe") {
+      subscribe(new RedditURL(currentPath).getSubreddit());
+    } else if (result === "Unsubscribe") {
+      unsubscribe(new RedditURL(currentPath).getSubreddit());
+    } else if (result === "Follow" && pageData?.type === "user") {
+      follow(pageData);
+    } else if (result === "Unfollow" && pageData?.type === "user") {
+      unfollow(pageData);
+    } else if (result === "Favorite" || result === "Unfavorite") {
+      toggleFavorite(new RedditURL(currentPath).getSubreddit());
+    } else if (result === "Add to Multireddit") {
+      if (multis.length === 0) {
+        alert("You have no multireddits created yet. Please create one first.");
+      }
+      const multi = await showContextMenu({
+        options: multis.map((multi) => multi.name),
+      });
+      const selectedMulti = multis.find((m) => m.name === multi);
+      if (selectedMulti) {
+        const url = new RedditURL(currentPath);
+        // Users go in as their profile subreddit, u_<name>.
+        addSubToMulti(
+          selectedMulti,
+          url.getPageType() === PageType.USER
+            ? `u_${url.getPageName()}`
+            : url.getSubreddit(),
+        );
+      }
+    } else if (result === "Edit" && pageData?.type === "postDetail") {
+      setModal(
+        <EditPost
+          edit={pageData}
+          contentSent={() => replaceURL(pageData.link)}
+        />,
+      );
+    } else if (result === "Delete" && pageData?.type === "postDetail") {
+      try {
+        await deleteUserContent(pageData);
+        showToast({
+          title: "Post deleted",
+          body: "The post has been deleted successfully",
+        });
+        navigation.goBack();
+      } catch (e) {
+        Alert.alert(
+          "Failed to delete post",
+          e instanceof Error ? e.message : undefined,
+        );
+      }
+    } else if (result === "Message" && pageData?.type === "user") {
+      pushURL(`https://www.reddit.com/chat/user/${pageData.id}`);
+    } else if (result === "Block" && pageData?.type === "user") {
+      Alert.alert("Block User", "Are you sure you want to block this user?", [
+        {
+          text: "Cancel",
+          style: "cancel",
+        },
+        {
+          text: "Block",
+          onPress: async () => {
+            const blocked = await runWrite("block user", () =>
+              blockUser(pageData),
+            );
+            if (!blocked) return;
+            Alert.alert(
+              "User Blocked",
+              "Content from this user will be hidden",
+            );
+          },
+        },
+      ]);
+    } else if (result === "Report") {
+      pushURL("hydra://webview/?url=https://www.reddit.com/report");
+    } else if (result === "Show Seen Posts" || result === "Hide Seen Posts") {
+      toggleHideSeenURL(currentPath);
+      replaceURL(currentPath);
+    } else if (result === "Sidebar") {
+      const subreddit = new RedditURL(currentPath).getSubreddit();
+      pushURL(`https://www.reddit.com/r/${subreddit}/about/`);
+    } else if (result === "Wiki") {
+      const subreddit = new RedditURL(currentPath).getSubreddit();
+      pushURL(`https://www.reddit.com/r/${subreddit}/wiki/index`);
+    } else if (result === "Open in Gallery Mode") {
+      openGallery(currentPath);
+    } else if (result === "Share as Image" && pageData?.type === "postDetail") {
+      setModal(<ShareAsImage postDetail={pageData} />);
     }
   };
 
@@ -298,137 +406,49 @@ export default function SortAndContext({
             )}
         </Touchable>
       )}
-      {contextOptions && (
+      {(contextOptions || showGalleryButton) && (
         <Touchable
           ref={contextButtonRef}
           style={styles.contextButton}
           activeOpacity={0.5}
           animationDuration={{ in: 0, out: 150 }}
-          onPress={async () => {
-            const result = await showContextMenu({
-              options: contextOptions,
-              anchor: findNodeHandle(contextButtonRef.current) ?? undefined,
-            });
-            if (result === "Share") {
-              shareURL(new RedditURL(currentPath).toString());
-            } else if (
-              result === "Select Text" &&
-              pageData?.type === "postDetail"
-            ) {
-              setModal(<SelectText text={pageData.text} />);
-            } else if (result === "New Post") {
-              setModal(
-                <NewPost
-                  subreddit={new RedditURL(currentPath).getSubreddit()}
-                  contentSent={(newPostURL) => pushURL(newPostURL)}
-                />,
-              );
-            } else if (result === "Subscribe") {
-              subscribe(new RedditURL(currentPath).getSubreddit());
-            } else if (result === "Unsubscribe") {
-              unsubscribe(new RedditURL(currentPath).getSubreddit());
-            } else if (result === "Follow" && pageData?.type === "user") {
-              follow(pageData);
-            } else if (result === "Unfollow" && pageData?.type === "user") {
-              unfollow(pageData);
-            } else if (result === "Favorite" || result === "Unfavorite") {
-              toggleFavorite(new RedditURL(currentPath).getSubreddit());
-            } else if (result === "Add to Multireddit") {
-              if (multis.length === 0) {
-                alert(
-                  "You have no multireddits created yet. Please create one first.",
-                );
-              }
-              const multi = await showContextMenu({
-                options: multis.map((multi) => multi.name),
-              });
-              const selectedMulti = multis.find((m) => m.name === multi);
-              if (selectedMulti) {
-                const url = new RedditURL(currentPath);
-                // Users go in as their profile subreddit, u_<name>.
-                addSubToMulti(
-                  selectedMulti,
-                  url.getPageType() === PageType.USER
-                    ? `u_${url.getPageName()}`
-                    : url.getSubreddit(),
-                );
-              }
-            } else if (result === "Edit" && pageData?.type === "postDetail") {
-              setModal(
-                <EditPost
-                  edit={pageData}
-                  contentSent={() => replaceURL(pageData.link)}
-                />,
-              );
-            } else if (result === "Delete" && pageData?.type === "postDetail") {
-              try {
-                await deleteUserContent(pageData);
-                showToast({
-                  title: "Post deleted",
-                  body: "The post has been deleted successfully",
-                });
-                navigation.goBack();
-              } catch (e) {
-                Alert.alert(
-                  "Failed to delete post",
-                  e instanceof Error ? e.message : undefined,
-                );
-              }
-            } else if (result === "Message" && pageData?.type === "user") {
-              pushURL(`https://www.reddit.com/chat/user/${pageData.id}`);
-            } else if (result === "Block" && pageData?.type === "user") {
-              Alert.alert(
-                "Block User",
-                "Are you sure you want to block this user?",
-                [
-                  {
-                    text: "Cancel",
-                    style: "cancel",
-                  },
-                  {
-                    text: "Block",
-                    onPress: async () => {
-                      const blocked = await runWrite("block user", () =>
-                        blockUser(pageData),
-                      );
-                      if (!blocked) return;
-                      Alert.alert(
-                        "User Blocked",
-                        "Content from this user will be hidden",
-                      );
-                    },
-                  },
-                ],
-              );
-            } else if (result === "Report") {
-              pushURL("hydra://webview/?url=https://www.reddit.com/report");
-            } else if (
-              result === "Show Seen Posts" ||
-              result === "Hide Seen Posts"
-            ) {
-              toggleHideSeenURL(currentPath);
-              replaceURL(currentPath);
-            } else if (result === "Sidebar") {
-              const subreddit = new RedditURL(currentPath).getSubreddit();
-              pushURL(`https://www.reddit.com/r/${subreddit}/about/`);
-            } else if (result === "Wiki") {
-              const subreddit = new RedditURL(currentPath).getSubreddit();
-              pushURL(`https://www.reddit.com/r/${subreddit}/wiki/index`);
-            } else if (result === "Open in Gallery Mode") {
-              openGallery(currentPath);
-            } else if (
-              result === "Share as Image" &&
-              pageData?.type === "postDetail"
-            ) {
-              setModal(<ShareAsImage postDetail={pageData} />);
-            }
+          accessibilityRole="button"
+          accessibilityLabel={
+            showGalleryButton ? "Open in Gallery Mode" : "More options"
+          }
+          accessibilityHint={
+            showGalleryButton && contextOptions
+              ? "Touch and hold for subreddit options"
+              : undefined
+          }
+          accessibilityActions={
+            showGalleryButton && contextOptions
+              ? [{ name: "longpress", label: "Subreddit options" }]
+              : undefined
+          }
+          onAccessibilityAction={({ nativeEvent }) => {
+            if (nativeEvent.actionName === "longpress") void openContextMenu();
           }}
+          onPress={
+            showGalleryButton ? () => openGallery(currentPath) : openContextMenu
+          }
+          onLongPress={
+            showGalleryButton && contextOptions ? openContextMenu : undefined
+          }
         >
-          <Entypo
-            name="dots-three-horizontal"
-            size={24}
-            color={theme.iconOrTextButton}
-          />
+          {showGalleryButton ? (
+            <Ionicons
+              name="images-outline"
+              size={24}
+              color={theme.iconOrTextButton}
+            />
+          ) : (
+            <Entypo
+              name="dots-three-horizontal"
+              size={24}
+              color={theme.iconOrTextButton}
+            />
+          )}
         </Touchable>
       )}
     </View>

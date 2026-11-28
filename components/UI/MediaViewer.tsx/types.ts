@@ -22,6 +22,7 @@ export type MediaViewerProps = {
   media: MediaItemCollection;
   startingRowIndex: number;
   startingColumnIndex: number;
+  dismissOnSwipePastLastPost?: boolean;
   onFocusedItemChange?: (index: number) => void;
   getCurrentPost?: (rowIndex: number) => Post | PostDetail | null;
   onClose: () => void;

@@ -13,9 +13,10 @@ import { textDirectionStyle } from "../../../../../utils/textDirection";
 
 type CrossPostProps = {
   post: Post;
+  onMediaOpen?: (index: number) => void;
 };
 
-export default function CrossPost({ post }: CrossPostProps) {
+export default function CrossPost({ post, onMediaOpen }: CrossPostProps) {
   const { theme } = useContext(ThemeContext);
   const { pushURL } = useURLNavigation();
   const { postTextLength } = useContext(PostSettingsContext);
@@ -37,7 +38,12 @@ export default function CrossPost({ post }: CrossPostProps) {
       </Text>
 
       <View style={styles.mediaContainer}>
-        <PostMedia post={post} renderHTML={false} maxLines={postTextLength} />
+        <PostMedia
+          post={post}
+          onMediaOpen={onMediaOpen}
+          renderHTML={false}
+          maxLines={postTextLength}
+        />
       </View>
 
       <View style={styles.footer}>

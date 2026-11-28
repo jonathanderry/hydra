@@ -14,7 +14,7 @@ const initialValues = {
   showPostFlair: true,
   showFeedVoteButtons: false,
   blurSpoilers: true,
-  blurNSFW: true,
+  blurNSFW: false,
   showPostSummary: true,
   collapsePostSummary: false,
   autoPlayVideos: true,

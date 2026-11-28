@@ -122,7 +122,7 @@ export default function GalleryComponent({
   };
 
   useEffect(() => {
-    updateMedia(viewerMedia);
+    updateMedia(viewerMedia, getCurrentPostRef);
   }, [viewerMedia.length]);
 
   return (

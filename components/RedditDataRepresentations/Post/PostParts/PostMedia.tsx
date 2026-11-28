@@ -23,12 +23,14 @@ type PostMediaProps = {
   post: Post | PostDetail;
   renderHTML?: boolean;
   maxLines?: number;
+  onMediaOpen?: (index: number) => void;
 };
 
 export default function PostMedia({
   post,
   renderHTML = true,
   maxLines,
+  onMediaOpen,
 }: PostMediaProps) {
   const { theme } = useContext(ThemeContext);
   const { blurNSFW, blurSpoilers } = useContext(PostSettingsContext);
@@ -57,7 +59,7 @@ export default function PostMedia({
   }
 
   return post.crossPost ? (
-    <CrossPost post={post.crossPost} />
+    <CrossPost post={post.crossPost} onMediaOpen={onMediaOpen} />
   ) : (
     /**
      * Must not be flattened. Otherwise the blur cover gets inserted directly into the post's RNGH
@@ -69,7 +71,7 @@ export default function PostMedia({
       <View style={{ opacity: Platform.OS === "android" && blur ? 0 : 1 }}>
         {post.videos.length > 0 && !post.crossCommentLink ? (
           <View style={styles.videoContainer}>
-            <VideoPlayer post={post} />
+            <VideoPlayer post={post} onMediaOpen={onMediaOpen} />
           </View>
         ) : post.images.length > 0 &&
           !post.crossCommentLink &&
@@ -87,6 +89,7 @@ export default function PostMedia({
           (!post.externalLink || !post.openGraphData) ? (
           <View style={styles.imgContainer}>
             <ImageViewer
+              onMediaOpen={onMediaOpen}
               images={post.images}
               aspectRatio={post.mediaAspectRatio}
               post={post}

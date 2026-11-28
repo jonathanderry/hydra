@@ -21,11 +21,15 @@ import { Touchable } from "react-native-gesture-handler";
 type CompactPostMediaProps = {
   post: Post | PostDetail;
   maxLines?: number;
+  onMediaOpen?: (index: number) => void;
 };
 
 const MEDIA_SQUARE_SIZE = 60;
 
-export default function CompactPostMedia({ post }: CompactPostMediaProps) {
+export default function CompactPostMedia({
+  post,
+  onMediaOpen,
+}: CompactPostMediaProps) {
   const { theme } = useContext(ThemeContext);
   const { currentDataMode } = useContext(DataModeContext);
   const { interactedWithPost } = useContext(PostInteractionContext);
@@ -53,6 +57,7 @@ export default function CompactPostMedia({ post }: CompactPostMediaProps) {
           animationDuration={{ in: 0, out: 150 }}
           onPress={() => {
             interactedWithPost();
+            if (onMediaOpen) return onMediaOpen(0);
             displayMedia({
               media: [
                 post.videos.map((video) => ({ type: "video", source: video })),
@@ -88,6 +93,7 @@ export default function CompactPostMedia({ post }: CompactPostMediaProps) {
           animationDuration={{ in: 0, out: 150 }}
           onPress={() => {
             interactedWithPost();
+            if (onMediaOpen) return onMediaOpen(0);
             displayMedia({
               media: [
                 post.images.map((image) => ({ type: "image", source: image })),

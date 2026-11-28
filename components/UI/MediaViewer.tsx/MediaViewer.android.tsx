@@ -61,6 +61,7 @@ export default function MediaViewer({
   startingRowIndex,
   startingColumnIndex,
   onFocusedItemChange,
+  dismissOnSwipePastLastPost = true,
   getCurrentPost,
   onClose,
 }: MediaViewerProps) {
@@ -216,10 +217,13 @@ export default function MediaViewer({
         const velocity = -event.velocityY;
         const pulledPast =
           scrollY.value < -DISMISS_DISTANCE ||
-          scrollY.value > maxY + DISMISS_DISTANCE;
+          (dismissOnSwipePastLastPost &&
+            scrollY.value > maxY + DISMISS_DISTANCE);
         const flickedPast =
           (scrollY.value < 0 && velocity < -DISMISS_VELOCITY) ||
-          (scrollY.value > maxY && velocity > DISMISS_VELOCITY);
+          (dismissOnSwipePastLastPost &&
+            scrollY.value > maxY &&
+            velocity > DISMISS_VELOCITY);
         if (pulledPast || flickedPast) {
           runOnJS(animateClose)();
         } else {

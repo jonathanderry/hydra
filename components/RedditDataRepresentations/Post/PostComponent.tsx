@@ -38,6 +38,7 @@ type PostComponentProps = {
   post: Post;
   setPost: (post: Post) => void;
   deletePost?: () => void;
+  onMediaOpen?: (index: number) => void;
   onPostOpen?: (url: string) => void;
 };
 
@@ -46,6 +47,7 @@ export default function PostComponent({
   setPost,
   deletePost,
   onPostOpen,
+  onMediaOpen,
 }: PostComponentProps) {
   const { params } = useRoute<URLRoutes | "SearchPage">();
   const { pushURL } = useURLNavigation();
@@ -310,7 +312,7 @@ export default function PostComponent({
         >
           {postCompactMode && (
             <View>
-              <CompactPostMedia post={post} />
+              <CompactPostMedia post={post} onMediaOpen={onMediaOpen} />
             </View>
           )}
           <View
@@ -393,6 +395,7 @@ export default function PostComponent({
             >
               {!postCompactMode && (
                 <PostMedia
+                  onMediaOpen={onMediaOpen}
                   post={post}
                   maxLines={postTextLength}
                   renderHTML={false}

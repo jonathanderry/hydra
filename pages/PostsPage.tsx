@@ -27,6 +27,8 @@ import SplitViewOptions from "../components/UI/SplitViewOptions";
 import { useSplitViewSupport } from "../utils/useSplitViewSupport";
 import { getPosts } from "../api/gql/Posts";
 import KeyStore from "../utils/KeyStore";
+import { PostSettingsContext } from "../contexts/SettingsContexts/PostSettingsContext";
+import useFeedMediaViewer from "../utils/useFeedMediaViewer";
 import { LAST_HOME_FEED_KEY } from "../constants/SettingsKeys";
 
 export default function PostsPage({
@@ -89,6 +91,15 @@ export default function PostsPage({
     refreshDependencies: [searchText, sort, sortTime, homeFeed],
   });
 
+  const { postCompactMode } = useContext(PostSettingsContext);
+  const openFeedMedia = useFeedMediaViewer({
+    url,
+    posts,
+    compact: postCompactMode,
+    loadMore: loadMorePosts,
+    canLoadMore: !fullyLoaded && !hitFilterLimit && !accessFailure,
+  });
+
   useOfferGalleryMode({ url, posts });
 
   const handleScrolledPastPost = async (post: Post) => {
@@ -106,7 +117,7 @@ export default function PostsPage({
 
   useEffect(() => {
     const pageType = new RedditURL(url).getPageType();
-    let contextOptions: ContextTypes[];
+    let contextOptions: ContextTypes[] | undefined;
     let sortOptions: SortTypes[];
     if (pageType === PageType.HOME) {
       contextOptions = [
@@ -117,7 +128,6 @@ export default function PostsPage({
       sortOptions = ["Best", "Hot", "New", "Top", "Rising"];
     } else if (pageType === PageType.SUBREDDIT) {
       contextOptions = [
-        "Open in Gallery Mode",
         "New Post",
         isSubscribed(subreddit) ? "Unsubscribe" : "Subscribe",
         isFavorite(subreddit) ? "Unfavorite" : "Favorite",
@@ -125,11 +135,9 @@ export default function PostsPage({
         shouldFilterSeen ? "Show Seen Posts" : "Hide Seen Posts",
         "Sidebar",
         "Wiki",
-        "Share",
       ];
       sortOptions = ["Best", "Hot", "New", "Top", "Rising"];
     } else if (pageType === PageType.MULTIREDDIT) {
-      contextOptions = ["Open in Gallery Mode", "Share"];
       sortOptions = ["Hot", "New", "Top", "Rising", "Controversial"];
     }
     navigation.setOptions({
@@ -139,6 +147,9 @@ export default function PostsPage({
           navigation={navigation}
           sortOptions={sortOptions}
           contextOptions={contextOptions}
+          showGalleryButton={
+            pageType === PageType.SUBREDDIT || pageType === PageType.MULTIREDDIT
+          }
         />
       ),
     });
@@ -192,6 +203,11 @@ export default function PostsPage({
           renderItem={({ item }) => (
             <PostComponent
               post={item}
+              onMediaOpen={
+                route.name === "MultiredditPage"
+                  ? (index) => openFeedMedia(item, index)
+                  : undefined
+              }
               setPost={(newPost) => {
                 modifyPosts([newPost]);
               }}

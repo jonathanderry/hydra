@@ -15,6 +15,7 @@ import { PostDetail } from "../api/PostDetail";
 type DisplayMediaDataRequest = {
   media: MediaItemCollection;
   initialIndex?: number;
+  dismissOnSwipePastLastPost?: boolean;
   onFocusedItemChange?: (index: number) => void;
   getCurrentPost?:
     | ((rowIndex: number) => Post | PostDetail | null)
@@ -30,7 +31,10 @@ type VisibilityListener = (isShowing: boolean) => void;
 
 const initialMediaViewerContext = {
   displayMedia: (_displayMediaDataRequest: DisplayMediaDataRequest) => {},
-  updateMedia: (_media: MediaItemCollection) => {},
+  updateMedia: (
+    _media: MediaItemCollection,
+    _owner: NonNullable<DisplayMediaDataRequest["getCurrentPost"]>,
+  ) => {},
   closeMediaViewer: () => {},
   subscribeToVisibility:
     (_listener: VisibilityListener): (() => void) =>
@@ -87,10 +91,13 @@ export function MediaViewerProvider({ children }: React.PropsWithChildren) {
           startingColumnIndex: columnIndex,
         });
       },
-      updateMedia: (media: MediaItemCollection) => {
+      updateMedia: (
+        media: MediaItemCollection,
+        owner: NonNullable<DisplayMediaDataRequest["getCurrentPost"]>,
+      ) => {
         setDisplayMediaData((prev) =>
-          prev === null
-            ? null
+          prev?.getCurrentPost !== owner
+            ? prev
             : {
                 ...prev,
                 media,
@@ -117,6 +124,9 @@ export function MediaViewerProvider({ children }: React.PropsWithChildren) {
       {displayMediaData && (
         <MediaViewer
           media={displayMediaData.media}
+          dismissOnSwipePastLastPost={
+            displayMediaData.dismissOnSwipePastLastPost
+          }
           onFocusedItemChange={displayMediaData.onFocusedItemChange}
           getCurrentPost={(rowIndex: number) => {
             if (typeof displayMediaData.getCurrentPost === "function") {
