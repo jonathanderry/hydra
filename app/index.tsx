@@ -53,7 +53,10 @@ const reportingAllowed =
 Sentry.init({
   dsn: "https://0a53bc725058aa44bf7aa771f5bcda05@o4508377723174912.ingest.us.sentry.io/4508377726582784",
   debug: false,
-  enabled: !__DEV__ && reportingAllowed,
+  enabled:
+    !__DEV__ &&
+    process.env.EXPO_PUBLIC_HYDRA_LOCAL_BUILD !== "1" &&
+    reportingAllowed,
   tracesSampleRate: 0.1,
   profilesSampleRate: 0.1,
   integrations: [sentryNavigationIntegration],

@@ -4,7 +4,7 @@ import { APP_ICON_PLUGIN_ICONS } from "./constants/appIcons";
 import packageJson from "./package.json";
 
 const projectId = "7e403d7f-7747-4daa-a3c9-4acb948f7a60";
-const IS_DEV = process.env.APP_VARIANT === "development";
+const IS_LOCAL_BUILD = process.env.EXPO_PUBLIC_HYDRA_LOCAL_BUILD === "1";
 
 // EAS builds get this as a file secret; local and fork builds without it skip FCM
 const GOOGLE_SERVICES_FILE =
@@ -20,21 +20,23 @@ const REDDIT_DEEP_LINK_HOSTS = [
 
 module.exports = {
   expo: {
-    name: "Hydra",
+    name: IS_LOCAL_BUILD ? "Hydra Local" : "Hydra",
     slug: "hydra",
     version: packageJson.version,
     runtimeVersion: {
       policy: "appVersion",
     },
     icon: "./assets/images/icon.png",
-    scheme: "hydra",
+    scheme: IS_LOCAL_BUILD ? "hydra-local" : "hydra",
     userInterfaceStyle: "automatic",
     assetBundlePatterns: ["**/*"],
     ios: {
       appStoreUrl:
         "https://apps.apple.com/us/app/hydra-for-reddit/id6478089063",
       supportsTablet: true,
-      bundleIdentifier: "com.dmilin.hydra",
+      bundleIdentifier: IS_LOCAL_BUILD
+        ? "com.jonathanderry.hydralocal"
+        : "com.dmilin.hydra",
       infoPlist: {
         ITSAppUsesNonExemptEncryption: false,
         // iPad rotates freely; the portrait default below is for iPhones only
@@ -70,6 +72,7 @@ module.exports = {
     },
     owner: "dmilin",
     plugins: [
+      ...(IS_LOCAL_BUILD ? ["./plugins/withLocalCrashDiagnostics"] : []),
       [
         "expo-media-library",
         {
@@ -85,7 +88,7 @@ module.exports = {
             "$(PRODUCT_NAME) accesses your photos to upload images.",
         },
       ],
-      "expo-notifications",
+      ["expo-notifications", { enableRemoteNotifications: !IS_LOCAL_BUILD }],
       "./plugins/withScreensGamma",
       [
         "./plugins/withAppIcons",
@@ -97,7 +100,7 @@ module.exports = {
         "expo-sharing",
         {
           ios: {
-            enabled: true,
+            enabled: !IS_LOCAL_BUILD,
             activationRule: {
               supportsWebUrlWithMaxCount: 1,
             },
@@ -134,9 +137,11 @@ module.exports = {
       "expo-web-browser",
       "expo-status-bar",
     ],
-    updates: {
-      url: `https://u.expo.dev/${projectId}`,
-      fallbackToCacheTimeout: 5000,
-    },
+    updates: IS_LOCAL_BUILD
+      ? { enabled: false }
+      : {
+          url: `https://u.expo.dev/${projectId}`,
+          fallbackToCacheTimeout: 5000,
+        },
   },
 };

@@ -4,31 +4,41 @@ import VideoCache from "./VideoCache";
 import { onVolumeButtonPressed } from "../modules/volume-button-detector";
 import KeyStore from "./KeyStore";
 import { AppState } from "react-native";
+import {
+  localVideoDiagnosticsEnabled,
+  recordLocalVideoEvent,
+} from "./localVideoDiagnostics";
 
 type Entry = {
   player: VideoPlayer;
   owners: Set<string>;
+  diagnosticId: number;
 };
 
 const entries = new Map<string, Entry>();
+let nextDiagnosticId = 0;
 
 const backgroundPositions = new Map<string, number>();
 
-function releaseEntry(source: string, ownerId: string) {
-  const entry = entries.get(source);
-  if (!entry) {
-    throw new Error(`Tried to release player, but found no entry`);
-  }
-  entry.owners.delete(ownerId);
+function releaseEntry(source: string, entry: Entry, ownerId: string) {
+  if (!entry.owners.delete(ownerId) || entry.owners.size > 0) return;
   setTimeout(() => {
     // A later release may have already destroyed this entry or replaced it in the map.
     if (entry.owners.size > 0 || entries.get(source) !== entry) return;
     entries.delete(source);
+    recordLocalVideoEvent("player.release.start", {
+      id: entry.diagnosticId,
+      active: entries.size,
+    });
     const position = entry.player.currentTime;
     if (Number.isFinite(position) && position > 0) {
       backgroundPositions.set(source, position);
     }
     entry.player.release();
+    recordLocalVideoEvent("player.release.finished", {
+      id: entry.diagnosticId,
+      active: entries.size,
+    });
   }, 250);
 }
 
@@ -38,6 +48,11 @@ function getEntry(source: string, ownerId: string): Entry {
     existing.owners.add(ownerId);
     return existing;
   }
+  const diagnosticId = localVideoDiagnosticsEnabled ? ++nextDiagnosticId : 0;
+  recordLocalVideoEvent("player.create.start", {
+    id: diagnosticId,
+    active: entries.size,
+  });
   const player = createVideoPlayer(VideoCache.makeCachedVideoSource(source));
   player.audioMixingMode = "mixWithOthers";
   player.muted = true;
@@ -55,8 +70,12 @@ function getEntry(source: string, ownerId: string): Entry {
     backgroundPositions.delete(source);
     player.currentTime = position;
   }
-  const entry: Entry = { player, owners: new Set([ownerId]) };
+  const entry: Entry = { player, owners: new Set([ownerId]), diagnosticId };
   entries.set(source, entry);
+  recordLocalVideoEvent("player.create.finished", {
+    id: diagnosticId,
+    active: entries.size,
+  });
   return entry;
 }
 
@@ -99,7 +118,7 @@ export function useSharedVideoPlayer(
      * might not reacquire the player.
      */
     entry.owners.add(ownerId);
-    return () => releaseEntry(source, ownerId);
+    return () => releaseEntry(source, entry, ownerId);
   }, [source]);
 
   useEffect(() => {
