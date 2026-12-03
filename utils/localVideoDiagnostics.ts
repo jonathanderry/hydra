@@ -41,6 +41,9 @@ export function recordLocalVideoEvent(
 
 if (localVideoDiagnosticsEnabled) {
   recordLocalVideoEvent("session.start");
+  AppState.addEventListener("change", (state) =>
+    recordLocalVideoEvent(`app.${state}`),
+  );
   AppState.addEventListener("memoryWarning", () =>
     recordLocalVideoEvent("memory.warning"),
   );

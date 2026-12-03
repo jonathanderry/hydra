@@ -72,7 +72,12 @@ module.exports = {
     },
     owner: "dmilin",
     plugins: [
-      ...(IS_LOCAL_BUILD ? ["./plugins/withLocalCrashDiagnostics"] : []),
+      ...(IS_LOCAL_BUILD
+        ? [
+            "./plugins/withLocalCrashDiagnostics",
+            "./plugins/withLocalPlaybackRecovery",
+          ]
+        : []),
       [
         "expo-media-library",
         {
