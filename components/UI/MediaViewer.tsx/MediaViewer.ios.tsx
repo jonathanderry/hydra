@@ -116,6 +116,7 @@ export default function MediaViewer({
   const rows = usePager(rowIndex, false);
   const focusedRowRef = useRef<MediaRowHandle>(null);
   const overlayRef = useRef<MediaOverlayHandle>(null);
+  const verticalDragStart = useRef<number | null>(null);
   const overlayTapStart = useRef<{
     x: number;
     y: number;
@@ -216,10 +217,20 @@ export default function MediaViewer({
             pagingEnabled={true}
             scrollEnabled={!isScrollLocked}
             showsVerticalScrollIndicator={false}
-            onScrollBeginDrag={rows.release}
+            onScrollBeginDrag={({ nativeEvent }) => {
+              rows.release();
+              verticalDragStart.current = nativeEvent.contentOffset.y;
+            }}
             onScroll={({ nativeEvent }) => {
               if (!rows.accepts(nativeEvent)) return;
               const { y } = nativeEvent.contentOffset;
+              if (
+                verticalDragStart.current !== null &&
+                y - verticalDragStart.current > 24
+              ) {
+                verticalDragStart.current = null;
+                overlayRef.current?.fadeTitleOnSwipe();
+              }
               const newRowIndex = pageAt(y, height, media.length);
               if (newRowIndex !== rowIndex) {
                 setRowIndex(newRowIndex);
@@ -230,6 +241,7 @@ export default function MediaViewer({
               );
             }}
             onScrollEndDrag={({ nativeEvent }) => {
+              verticalDragStart.current = null;
               if (
                 (dismissOnSwipePastLastPost ||
                   nativeEvent.contentOffset.y < 0) &&
@@ -346,10 +358,11 @@ const MediaRow = forwardRef<MediaRowHandle, MediaRowProps>(function MediaRow(
           setColumn(newColumn);
           onColumnChange(newColumn);
         }
-        scrolledAwayX.setValue(overscroll(x, (items.length - 1) * width));
+        scrolledAwayX.setValue(items.length === 1 ? overscroll(x, 0) : 0);
       }}
       onScrollEndDrag={({ nativeEvent }) => {
         if (
+          items.length === 1 &&
           flungPastEnd(
             nativeEvent.contentOffset.x,
             (items.length - 1) * width,

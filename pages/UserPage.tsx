@@ -17,6 +17,7 @@ import RedditDataScroller from "../components/UI/RedditDataScroller";
 import { AccountContext } from "../contexts/AccountContext";
 import RedditURL from "../utils/RedditURL";
 import { useURLNavigation } from "../utils/navigation";
+import useFeedMediaViewer from "../utils/useFeedMediaViewer";
 import useRedditDataState from "../utils/useRedditDataState";
 import AccessFailureComponent from "../components/UI/AccessFailureComponent";
 import { SubredditContext } from "../contexts/SubredditContext";
@@ -49,6 +50,13 @@ export default function UserPage({ route }: StackPageProps<"UserPage">) {
     loadData: async (after) =>
       await getUserContent(url, { after, type: contentType }),
     refreshDependencies: [sort, sortTime, contentType],
+  });
+
+  const { openFeedMedia, listRef } = useFeedMediaViewer({
+    url: JSON.stringify([url, contentType]),
+    items: userContent,
+    loadMore: loadMoreUserContent,
+    canLoadMore: !fullyLoaded && !hitFilterLimit && !accessFailure,
   });
 
   const isDeepPath = !!section;
@@ -111,6 +119,7 @@ export default function UserPage({ route }: StackPageProps<"UserPage">) {
         contentName={userName || "User"}
       >
         <RedditDataScroller<UserContent>
+          listRef={listRef}
           ListHeaderComponent={() =>
             !isDeepPath &&
             user && (
@@ -135,6 +144,7 @@ export default function UserPage({ route }: StackPageProps<"UserPage">) {
               return (
                 <PostComponent
                   post={content}
+                  onMediaOpen={(index) => openFeedMedia(content, index)}
                   setPost={(newPost) => modifyUserContent([newPost])}
                 />
               );

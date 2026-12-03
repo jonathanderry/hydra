@@ -18,6 +18,7 @@ import SearchBar from "../components/UI/SearchBar";
 import SegmentedPicker from "../components/UI/SegmentedPicker";
 import { useURLNavigation } from "../utils/navigation";
 import RedditURL from "../utils/RedditURL";
+import useFeedMediaViewer from "../utils/useFeedMediaViewer";
 import useRedditDataState from "../utils/useRedditDataState";
 
 export default function SearchResultsPage({
@@ -48,6 +49,13 @@ export default function SearchResultsPage({
     refreshDependencies: [query, searchType, sort, sortTime],
   });
 
+  const { openFeedMedia, listRef } = useFeedMediaViewer({
+    url: url,
+    items: searchResults,
+    loadMore: loadMoreSearchResults,
+    canLoadMore: !fullyLoaded && !hitFilterLimit,
+  });
+
   useEffect(() => {
     navigation.setOptions({
       title: query || "Search",
@@ -69,6 +77,7 @@ export default function SearchResultsPage({
   return (
     <View style={styles.resultsContainer}>
       <RedditDataScroller<SearchResult>
+        listRef={listRef}
         ListHeaderComponent={
           <>
             <SearchBar
@@ -98,6 +107,7 @@ export default function SearchResultsPage({
             return (
               <PostComponent
                 post={item}
+                onMediaOpen={(index) => openFeedMedia(item, index)}
                 setPost={(newPost) => modifySearchResults([newPost])}
               />
             );

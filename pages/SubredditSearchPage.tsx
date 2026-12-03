@@ -7,6 +7,7 @@ import { StackPageProps } from "../app/stack";
 import PostComponent from "../components/RedditDataRepresentations/Post/PostComponent";
 import RedditDataScroller from "../components/UI/RedditDataScroller";
 import SearchBar from "../components/UI/SearchBar";
+import useFeedMediaViewer from "../utils/useFeedMediaViewer";
 import useRedditDataState from "../utils/useRedditDataState";
 import RedditURL from "../utils/RedditURL";
 import { useURLNavigation } from "../utils/navigation";
@@ -32,6 +33,12 @@ export default function SubredditSearchPage({
     loadData: async (after) => await searchSubredditPosts(url, { after }),
     refreshDependencies: [searchText, sort, sortTime],
   });
+  const { openFeedMedia, listRef } = useFeedMediaViewer({
+    url: url,
+    items: posts,
+    loadMore: loadMorePosts,
+    canLoadMore: !fullyLoaded && !hitFilterLimit,
+  });
 
   useEffect(() => {
     navigation.setOptions({
@@ -49,6 +56,7 @@ export default function SubredditSearchPage({
   return (
     <View style={styles.postsContainer}>
       <RedditDataScroller<Post>
+        listRef={listRef}
         ListHeaderComponent={
           <SearchBar
             initialSearch={searchText ?? undefined}
@@ -69,6 +77,7 @@ export default function SubredditSearchPage({
         renderItem={({ item }) => (
           <PostComponent
             post={item}
+            onMediaOpen={(index) => openFeedMedia(item, index)}
             setPost={(newPost) => {
               modifyPosts([newPost]);
             }}

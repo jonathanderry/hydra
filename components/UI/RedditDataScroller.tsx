@@ -1,6 +1,6 @@
-import { FlashList, FlashListProps } from "@shopify/flash-list";
+import { FlashList, FlashListProps, FlashListRef } from "@shopify/flash-list";
 import * as Haptics from "expo-haptics";
-import { useContext, useEffect, useRef, useState } from "react";
+import { Ref, useContext, useEffect, useRef, useState } from "react";
 import {
   StyleSheet,
   RefreshControl,
@@ -39,6 +39,7 @@ type OverridableFlashListProps<T> = Omit<
 >;
 
 type RedditDataScrollerProps<T> = OverridableFlashListProps<T> & {
+  listRef?: Ref<FlashListRef<T>>;
   showInitialLoader?: boolean;
   loadMore: () => Promise<void>;
   refresh: () => Promise<void>;
@@ -48,9 +49,10 @@ type RedditDataScrollerProps<T> = OverridableFlashListProps<T> & {
   noDataFoundMessage?: string;
 };
 
-export default function RedditDataScroller<T extends RedditDataObject>(
-  props: RedditDataScrollerProps<T>,
-) {
+export default function RedditDataScroller<T extends RedditDataObject>({
+  listRef,
+  ...props
+}: RedditDataScrollerProps<T>) {
   const { theme } = useContext(ThemeContext);
   const { handleScrollForTabBar } = useContext(TabScrollContext);
 
@@ -90,6 +92,7 @@ export default function RedditDataScroller<T extends RedditDataObject>(
 
   return (
     <FlashList<T>
+      ref={listRef}
       renderScrollComponent={TabBarScrollView}
       {...props}
       contentContainerStyle={{

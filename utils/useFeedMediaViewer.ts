@@ -1,7 +1,10 @@
-import { useContext, useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useMemo, useRef, useState } from "react";
 
+import { FlashListRef } from "@shopify/flash-list";
+import { RedditDataObject } from "../api/RedditData";
 import { Post } from "../api/Posts";
 import { MediaItemRow } from "../components/UI/MediaViewer.tsx/types";
+import { PostSettingsContext } from "../contexts/SettingsContexts/PostSettingsContext";
 import { MediaViewerContext } from "../contexts/MediaViewerContext";
 
 type FeedMediaPost = {
@@ -19,23 +22,39 @@ function getFeedMedia(post: Post, compact: boolean): MediaItemRow {
   return source.images.map((image) => ({ type: "image", source: image }));
 }
 
-export default function useFeedMediaViewer({
+function findMediaRow(rows: FeedMediaPost[], index: number) {
+  let rowEnd = 0;
+  return rows.findIndex(({ media }) => {
+    rowEnd += media.length;
+    return index < rowEnd;
+  });
+}
+
+export default function useFeedMediaViewer<T extends RedditDataObject>({
   url,
-  posts,
-  compact,
+  items,
   loadMore,
   canLoadMore,
 }: {
   url: string;
-  posts: Post[];
-  compact: boolean;
+  items: T[];
   loadMore: () => Promise<void>;
   canLoadMore: boolean;
 }) {
+  const listRef = useRef<FlashListRef<T>>(null);
+  const currentFeed = useRef({ url, items });
+  currentFeed.current = { url, items };
+  const posts = useMemo(
+    () => items.filter((item): item is T & Post => item.type === "post"),
+    [items],
+  );
+  const { postCompactMode: compact } = useContext(PostSettingsContext);
   const { displayMedia, updateMedia, subscribeToVisibility } =
     useContext(MediaViewerContext);
   const session = useRef<{
     url: string;
+    openedPostId: string;
+    focusedMediaIndex: number;
     rows: FeedMediaPost[];
     seenPostIds: Set<string>;
     compact: boolean;
@@ -47,8 +66,28 @@ export default function useFeedMediaViewer({
     () =>
       subscribeToVisibility((showing) => {
         if (!showing) {
+          const active = session.current;
           session.current = null;
           setFocusedIndex(null);
+          const feed = currentFeed.current;
+          if (!active || active.url !== feed.url) return;
+          const lastPost =
+            active.rows[findMediaRow(active.rows, active.focusedMediaIndex)]
+              ?.post;
+          if (!lastPost || lastPost.id === active.openedPostId) return;
+
+          const index = feed.items.findIndex(
+            (item) => item.type === "post" && item.id === lastPost.id,
+          );
+          if (index >= 0) {
+            void listRef.current
+              ?.scrollToIndex({
+                index,
+                animated: false,
+                viewPosition: 0.2,
+              })
+              .catch(() => {});
+          }
         }
       }),
     [subscribeToVisibility],
@@ -73,11 +112,7 @@ export default function useFeedMediaViewer({
       );
     }
 
-    let rowEnd = 0;
-    const focusedRow = active.rows.findIndex(({ media }) => {
-      rowEnd += media.length;
-      return focusedIndex < rowEnd;
-    });
+    const focusedRow = findMediaRow(active.rows, focusedIndex);
     if (
       canLoadMore &&
       focusedRow >= 0 &&
@@ -87,7 +122,7 @@ export default function useFeedMediaViewer({
     }
   }, [posts, focusedIndex, url, canLoadMore, updateMedia]);
 
-  return (post: Post, column: number) => {
+  const openFeedMedia = (post: Post, column: number) => {
     const rows = posts.flatMap((item) => {
       const media = getFeedMedia(item, compact);
       return media.length ? [{ post: item, media }] : [];
@@ -101,6 +136,8 @@ export default function useFeedMediaViewer({
     const getCurrentPost = (index: number) => rows[index]?.post ?? null;
     session.current = {
       url,
+      openedPostId: post.id,
+      focusedMediaIndex: initialIndex,
       rows,
       seenPostIds: new Set(posts.map(({ id }) => id)),
       compact,
@@ -110,9 +147,15 @@ export default function useFeedMediaViewer({
       media: rows.map(({ media }) => media),
       initialIndex,
       getCurrentPost,
-      onFocusedItemChange: setFocusedIndex,
+      onFocusedItemChange: (index) => {
+        if (session.current?.getCurrentPost !== getCurrentPost) return;
+        session.current.focusedMediaIndex = index;
+        setFocusedIndex(index);
+      },
       dismissOnSwipePastLastPost: false,
     });
     setFocusedIndex(initialIndex);
   };
+
+  return { openFeedMedia, listRef };
 }

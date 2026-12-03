@@ -1,7 +1,7 @@
 import FontAwesome6 from "@react-native-vector-icons/fontawesome6";
 import { StackActions, useNavigation } from "@react-navigation/native";
 import { useContext } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { Animated, StyleSheet, Text, View } from "react-native";
 import { Touchable } from "react-native-gesture-handler";
 
 import { Post } from "../../../../api/Posts";
@@ -14,9 +14,15 @@ import { OVERLAY_BACKGROUND_COLOR, OverlayIsland } from "./OverlayContext";
 export default function PostInfoHeader({
   post,
   closeViewer,
+  titleOpacity,
+  controlsOpacity,
+  controlsVisible,
 }: {
   post: Post | PostDetail;
   closeViewer: () => void;
+  titleOpacity: Animated.Value;
+  controlsOpacity: Animated.Value;
+  controlsVisible: boolean;
 }) {
   const { dispatch } = useNavigation();
   const { showMediaPostInfo } = useContext(PostSettingsContext);
@@ -36,52 +42,64 @@ export default function PostInfoHeader({
 
   return (
     <View style={styles.topRow} pointerEvents="box-none">
-      <View style={styles.chipSlot} pointerEvents="box-none">
+      <Animated.View
+        style={[styles.chipSlot, { opacity: titleOpacity }]}
+        pointerEvents={controlsVisible ? "box-none" : "none"}
+      >
         {showMediaPostInfo ? (
           <OverlayIsland style={styles.chipIsland}>
-            <Touchable
-              style={styles.postChip}
-              onPress={() => openLink(post.link)}
-            >
-              <Text style={styles.title} numberOfLines={1} ellipsizeMode="tail">
-                {post.title}
-              </Text>
-              <View style={styles.metadataContainer}>
-                <Touchable
-                  activeOpacity={0.2}
-                  animationDuration={{ in: 0, out: 150 }}
+            <View style={styles.postChip}>
+              <Text style={styles.metadataText}>
+                {post.author && post.author !== "[deleted]" ? (
+                  <Text
+                    accessibilityRole="link"
+                    onPress={() => openLink(`/user/${post.author}`)}
+                  >
+                    u/{post.author}
+                  </Text>
+                ) : (
+                  <Text>[deleted]</Text>
+                )}
+                {" on "}
+                <Text
+                  accessibilityRole="link"
                   onPress={() => openLink(`/r/${post.subreddit}`)}
                 >
-                  <Text style={styles.metadataText}>/r/{post.subreddit}</Text>
-                </Touchable>
-                <Text style={styles.metadataText}> by </Text>
-                <Touchable
-                  activeOpacity={0.2}
-                  animationDuration={{ in: 0, out: 150 }}
-                  onPress={() => openLink(`/user/${post.author}`)}
-                >
-                  <Text style={styles.metadataText}>{post.author}</Text>
-                </Touchable>
-              </View>
-            </Touchable>
+                  r/{post.subreddit}
+                </Text>
+              </Text>
+              <Touchable onPress={() => openLink(post.link)}>
+                <Text style={styles.title}>{post.title}</Text>
+              </Touchable>
+            </View>
           </OverlayIsland>
         ) : null}
-      </View>
-      <OverlayIsland>
-        <Touchable
-          activeOpacity={0.2}
-          animationDuration={{ in: 0, out: 150 }}
-          onPress={() => closeViewer()}
-          style={styles.closeButton}
-        >
-          <FontAwesome6
-            iconStyle="solid"
-            name="xmark"
-            size={20}
-            color="white"
-          />
-        </Touchable>
-      </OverlayIsland>
+      </Animated.View>
+      <Animated.View
+        style={{ opacity: controlsOpacity }}
+        pointerEvents={controlsVisible ? "auto" : "none"}
+        accessibilityElementsHidden={!controlsVisible}
+        importantForAccessibility={
+          controlsVisible ? "auto" : "no-hide-descendants"
+        }
+      >
+        <OverlayIsland>
+          <Touchable
+            activeOpacity={0.2}
+            animationDuration={{ in: 0, out: 150 }}
+            onPress={closeViewer}
+            accessibilityLabel="Close media viewer"
+            style={styles.closeButton}
+          >
+            <FontAwesome6
+              iconStyle="solid"
+              name="xmark"
+              size={20}
+              color="white"
+            />
+          </Touchable>
+        </OverlayIsland>
+      </Animated.View>
     </View>
   );
 }
@@ -120,9 +138,6 @@ const styles = StyleSheet.create({
     color: "white",
     fontSize: 15,
     fontWeight: 500,
-  },
-  metadataContainer: {
-    flexDirection: "row",
   },
   metadataText: {
     color: "white",

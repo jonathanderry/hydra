@@ -5,7 +5,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { Animated, AppState, StyleSheet, View } from "react-native";
+import { Animated, AppState, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Post } from "../../../../api/Posts";
@@ -28,9 +28,11 @@ import {
 import VideoSeekBar from "./VideoSeekBar";
 
 const AUTO_HIDE_MS = 3500;
+const HIDDEN_CONTROLS_TITLE_MS = 4000;
 
 export type MediaOverlayHandle = {
   toggle: () => void;
+  fadeTitleOnSwipe: () => void;
 };
 
 type MediaOverlayProps = {
@@ -60,6 +62,8 @@ const MediaOverlay = forwardRef<MediaOverlayHandle, MediaOverlayProps>(
     const [visible, setVisible] = useState(true);
     const visibleRef = useRef(true);
     const opacity = useRef(new Animated.Value(1));
+    const titleOpacity = useRef(new Animated.Value(1));
+    const titleTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
     const isPlayingRef = useRef(false);
     const hideTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -115,7 +119,38 @@ const MediaOverlay = forwardRef<MediaOverlayHandle, MediaOverlayProps>(
       }
     };
 
+    const fadeTitle = () => {
+      if (titleTimeout.current !== null) {
+        clearTimeout(titleTimeout.current);
+        titleTimeout.current = null;
+      }
+      Animated.timing(titleOpacity.current, {
+        toValue: 0,
+        duration: 180,
+        useNativeDriver: true,
+      }).start();
+    };
+
+    useEffect(() => {
+      const title = titleOpacity.current;
+      title.stopAnimation();
+      title.setValue(1);
+      if (!visible) {
+        titleTimeout.current = setTimeout(fadeTitle, HIDDEN_CONTROLS_TITLE_MS);
+      }
+      return () => {
+        if (titleTimeout.current !== null) {
+          clearTimeout(titleTimeout.current);
+          titleTimeout.current = null;
+        }
+        title.stopAnimation();
+      };
+    }, [post?.id, visible]);
+
     useImperativeHandle(ref, () => ({
+      fadeTitleOnSwipe: () => {
+        if (!visibleRef.current) fadeTitle();
+      },
       toggle: () => setVisibility(!visibleRef.current),
     }));
 
@@ -155,7 +190,7 @@ const MediaOverlay = forwardRef<MediaOverlayHandle, MediaOverlayProps>(
     useEffect(() => () => cancelAutoHide(), []);
 
     return (
-      <Animated.View
+      <View
         style={[
           styles.overlay,
           {
@@ -163,71 +198,108 @@ const MediaOverlay = forwardRef<MediaOverlayHandle, MediaOverlayProps>(
             paddingBottom: insets.bottom,
             paddingLeft: insets.left,
             paddingRight: insets.right,
-            opacity: opacity.current,
           },
         ]}
-        pointerEvents={visible ? "box-none" : "none"}
+        pointerEvents="box-none"
       >
         <OverlayInteractionContext.Provider value={{ bumpAutoHide }}>
           {post ? (
-            <PostInfoHeader post={post} closeViewer={closeViewer} />
+            <PostInfoHeader
+              post={post}
+              closeViewer={closeViewer}
+              titleOpacity={titleOpacity.current}
+              controlsOpacity={opacity.current}
+              controlsVisible={visible}
+            />
           ) : null}
-          <View style={styles.middle} pointerEvents="box-none">
-            {showVideoControls ? (
-              <PlaybackCluster
-                key={`cluster-${videoItem.source.source}`}
-                player={player}
-              />
-            ) : null}
-          </View>
-          <View style={styles.bottom} pointerEvents="box-none">
-            {showVideoControls ? (
-              <>
-                {albumSize > 1 ? (
-                  <AlbumNavigation
-                    albumIndex={albumIndex}
-                    albumSize={albumSize}
-                    onStep={onAlbumStep}
-                  />
-                ) : null}
-                <View
-                  key={videoItem.source.source}
-                  style={styles.videoActionsContainer}
-                >
-                  <OverlayIsland style={styles.videoActionsRow}>
-                    <MuteButton player={player} hasAudio={hasAudio} />
-                    <PlaybackRateButton player={player} />
+          <Animated.View
+            style={[styles.controls, { opacity: opacity.current }]}
+            pointerEvents={visible ? "box-none" : "none"}
+            accessibilityElementsHidden={!visible}
+            importantForAccessibility={visible ? "auto" : "no-hide-descendants"}
+          >
+            <View style={styles.middle} pointerEvents="box-none">
+              {showVideoControls ? (
+                <PlaybackCluster
+                  key={`cluster-${videoItem.source.source}`}
+                  player={player}
+                />
+              ) : null}
+            </View>
+            <View style={styles.bottom} pointerEvents="box-none">
+              {showVideoControls ? (
+                <>
+                  {albumSize > 1 ? (
+                    <AlbumNavigation
+                      albumIndex={albumIndex}
+                      albumSize={albumSize}
+                      onStep={onAlbumStep}
+                    />
+                  ) : null}
+                  <View
+                    key={videoItem.source.source}
+                    style={styles.videoActionsContainer}
+                  >
+                    <OverlayIsland style={styles.videoActionsRow}>
+                      <MuteButton player={player} hasAudio={hasAudio} />
+                      <PlaybackRateButton player={player} />
+                    </OverlayIsland>
+                    <OverlayIsland style={styles.videoActionsRow}>
+                      <SaveMediaButton item={videoItem} />
+                      <ShareMediaButton item={videoItem} />
+                    </OverlayIsland>
+                  </View>
+                  <OverlayIsland
+                    key={videoItem.source.source}
+                    style={styles.controlsCard}
+                  >
+                    <VideoSeekBar player={player} />
                   </OverlayIsland>
-                  <OverlayIsland style={styles.videoActionsRow}>
-                    <SaveMediaButton item={videoItem} />
-                    <ShareMediaButton item={videoItem} />
+                </>
+              ) : focusedItem?.type === "image" ? (
+                <>
+                  <OverlayIsland style={styles.imageActionsRow}>
+                    <SaveMediaButton item={focusedItem} />
+                    <ShareMediaButton item={focusedItem} />
                   </OverlayIsland>
-                </View>
-                <OverlayIsland
-                  key={videoItem.source.source}
-                  style={styles.controlsCard}
-                >
-                  <VideoSeekBar player={player} />
-                </OverlayIsland>
-              </>
-            ) : focusedItem?.type === "image" ? (
-              <>
-                <OverlayIsland style={styles.imageActionsRow}>
-                  <SaveMediaButton item={focusedItem} />
-                  <ShareMediaButton item={focusedItem} />
-                </OverlayIsland>
-                {albumSize > 1 ? (
-                  <AlbumNavigation
-                    albumIndex={albumIndex}
-                    albumSize={albumSize}
-                    onStep={onAlbumStep}
-                  />
-                ) : null}
-              </>
-            ) : null}
-          </View>
+                  {albumSize > 1 ? (
+                    <AlbumNavigation
+                      albumIndex={albumIndex}
+                      albumSize={albumSize}
+                      onStep={onAlbumStep}
+                    />
+                  ) : null}
+                </>
+              ) : null}
+            </View>
+          </Animated.View>
+          {albumSize > 1 && (
+            <View style={styles.albumIndicator} pointerEvents="none">
+              <View
+                style={styles.albumBadge}
+                accessible
+                accessibilityLabel={`Album item ${albumIndex + 1} of ${albumSize}`}
+              >
+                {albumSize <= 12 ? (
+                  Array.from({ length: albumSize }, (_, index) => (
+                    <View
+                      key={index}
+                      style={[
+                        styles.albumDot,
+                        index === albumIndex && styles.activeAlbumDot,
+                      ]}
+                    />
+                  ))
+                ) : (
+                  <Text style={styles.albumCount}>
+                    {albumIndex + 1} / {albumSize}
+                  </Text>
+                )}
+              </View>
+            </View>
+          )}
         </OverlayInteractionContext.Provider>
-      </Animated.View>
+      </View>
     );
   },
 );
@@ -240,6 +312,35 @@ const styles = StyleSheet.create({
     width: "100%",
     height: "100%",
     zIndex: 1,
+  },
+  controls: { flex: 1 },
+  albumIndicator: {
+    alignItems: "center",
+    paddingTop: 8,
+    paddingBottom: 6,
+  },
+  albumBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    borderRadius: 14,
+    backgroundColor: "rgba(0, 0, 0, 0.38)",
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+  },
+  albumDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: "rgba(255, 255, 255, 0.48)",
+  },
+  activeAlbumDot: {
+    backgroundColor: "white",
+  },
+  albumCount: {
+    color: "white",
+    fontSize: 11,
+    fontVariant: ["tabular-nums"],
   },
   middle: {
     flex: 1,

@@ -27,7 +27,6 @@ import SplitViewOptions from "../components/UI/SplitViewOptions";
 import { useSplitViewSupport } from "../utils/useSplitViewSupport";
 import { getPosts } from "../api/gql/Posts";
 import KeyStore from "../utils/KeyStore";
-import { PostSettingsContext } from "../contexts/SettingsContexts/PostSettingsContext";
 import useFeedMediaViewer from "../utils/useFeedMediaViewer";
 import { LAST_HOME_FEED_KEY } from "../constants/SettingsKeys";
 
@@ -91,11 +90,9 @@ export default function PostsPage({
     refreshDependencies: [searchText, sort, sortTime, homeFeed],
   });
 
-  const { postCompactMode } = useContext(PostSettingsContext);
-  const openFeedMedia = useFeedMediaViewer({
+  const { openFeedMedia, listRef } = useFeedMediaViewer({
     url,
-    posts,
-    compact: postCompactMode,
+    items: posts,
     loadMore: loadMorePosts,
     canLoadMore: !fullyLoaded && !hitFilterLimit && !accessFailure,
   });
@@ -162,6 +159,7 @@ export default function PostsPage({
         contentName={subreddit}
       >
         <RedditDataScroller<Post>
+          listRef={listRef}
           ListHeaderComponent={
             route.name === "PostsPage" ? (
               <SearchBar
@@ -203,11 +201,7 @@ export default function PostsPage({
           renderItem={({ item }) => (
             <PostComponent
               post={item}
-              onMediaOpen={
-                route.name === "MultiredditPage"
-                  ? (index) => openFeedMedia(item, index)
-                  : undefined
-              }
+              onMediaOpen={(index) => openFeedMedia(item, index)}
               setPost={(newPost) => {
                 modifyPosts([newPost]);
               }}

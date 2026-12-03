@@ -83,6 +83,7 @@ export default function MediaViewer({
   });
   const axis = useSharedValue<"x" | "y" | null>(null);
   const gestureBase = useSharedValue(0);
+  const titleFadedForSwipe = useSharedValue(false);
   const pagerEnabled = useSharedValue(true);
   const flickAway = useSharedValue(0);
 
@@ -154,11 +155,14 @@ export default function MediaViewer({
     },
   );
 
+  const fadeTitleOnSwipe = () => overlayRef.current?.fadeTitleOnSwipe();
+
   const panGesture = usePanGesture({
     enabled: pagerEnabled,
     maxPointers: 1,
     onActivate: () => {
       axis.value = null;
+      titleFadedForSwipe.value = false;
     },
     onUpdate: (event) => {
       if (axis.value === null) {
@@ -178,6 +182,10 @@ export default function MediaViewer({
           maxX,
         );
       } else if (axis.value === "y") {
+        if (!titleFadedForSwipe.value && event.translationY < -24) {
+          titleFadedForSwipe.value = true;
+          runOnJS(fadeTitleOnSwipe)();
+        }
         const maxY = (rowLengths.length - 1) * height;
         scrollY.value = rubberBand(
           gestureBase.value - event.translationY,
@@ -197,7 +205,7 @@ export default function MediaViewer({
         const flickedPast =
           (scrollX.value < 0 && velocity < -DISMISS_VELOCITY) ||
           (scrollX.value > maxX && velocity > DISMISS_VELOCITY);
-        if (pulledPast || flickedPast) {
+        if (rowLengths[row] === 1 && (pulledPast || flickedPast)) {
           runOnJS(animateClose)();
         } else {
           const target = snapTarget(
@@ -250,11 +258,9 @@ export default function MediaViewer({
   // viewer toward dismissal; the background and content fade and shrink with
   // the distance.
   const dismissAmount = useDerivedValue(() => {
-    const maxX = (rowLengths[activeRow.value] - 1) * width;
     const maxY = (rowLengths.length - 1) * height;
     const overscroll = Math.max(
-      -scrollX.value,
-      scrollX.value - maxX,
+      rowLengths[activeRow.value] === 1 ? Math.abs(scrollX.value) : 0,
       -scrollY.value,
       scrollY.value - maxY,
       0,
